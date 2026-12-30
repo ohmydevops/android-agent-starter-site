@@ -24,11 +24,34 @@ for (let i=18;i>0;i--) {
   $('.edge').append(layer)
 }
 const intro = [...document.querySelectorAll('.conversation div')]
-const chat = intro.slice(0,2).map((el,i)=>({
-  node:el.lastChild, text:el.lastChild.textContent, start:[.235,.355][i], duration:[.11,.19][i]
-}))
+// Precompute uneven keystrokes so dropped frames don't change the timing.
+// The repository URL arrives as a paste, the rest in short bursts.
+function writer(node,text,user,seconds){
+  const chunks=text.match(/https?:\/\/\S+|[\s\S]/gu)
+  let time=0
+  const stops=chunks.map((chunk,i)=>{
+    const gap=[.82,1.14,.91,.72,1.24,.84,1.05][i%7]
+    time+=chunk.length>1?4:/[.!?\n]/.test(chunk)?3.7:/[ ,]/.test(chunk)?1.55:gap
+    return time
+  })
+  const duration=seconds ?? time*(user ? .043 : .029)
+  let count=0
+  return age=>{
+    const previous=count
+    while(count<stops.length && age>=duration*stops[count]/time) count++
+    if(count!==previous || !count)node.textContent=chunks.slice(0,count).join('')
+    node.parentElement.classList.toggle('typing',age>=0 && count<stops.length)
+    return count===stops.length
+  }
+}
+const typePrompt=writer(promptText,fullPrompt,true,1.95)
+const typeQuestion=writer(intro[0].lastChild,intro[0].lastChild.textContent,false,.95)
+const typeIdea=writer(intro[1].lastChild,intro[1].lastChild.textContent,true,1.98)
 function draw(){
-  if(!getSelection().containsNode(promptText,true))promptText.textContent=fullPrompt.slice(0,Math.max(0,Math.floor((progress-.035)*fullPrompt.length/.185)))
+  const seconds=progress*6
+  if(!getSelection().containsNode(promptText,true))typePrompt(seconds-.13)
+  typeQuestion(seconds-2.27)
+  typeIdea(seconds-3.46)
   const p = progress, reveal = Math.min(1,Math.max(0,(p-.59)/.4))
   $('#build i').style.transform='scaleX('+Math.min(1,p/.77)+')'
   $('#build small').textContent=p<.18?'Preparing build…':p<.48?'Building app…':p<.7?'Installing…':'Ready'
@@ -39,11 +62,8 @@ function draw(){
   $('.mobile-top').style.color = reveal>.04 ? '#142f29' : 'white'
   $('.chin').style.color = reveal>.98 ? '#142f29' : 'white'
 
-  intro.forEach((el,i)=>el.classList.toggle('visible',p>=[.235,.355,.55][i]))
-  for(const {node,text,start,duration} of chat) {
-    node.textContent=text.slice(0,Math.floor(text.length*Math.max(0,(p-start)/duration)))
-  }
-  $('#reply').textContent=p===1?'✓ App ready. Try Next trail.':p>.64?'› Rendering trail profiles…':'› Building the app in Kotlin…'
+  intro.forEach((el,i)=>el.classList.toggle('visible',seconds>=[2.27,3.46,5.55][i]))
+  $('#reply').textContent=p===1?'✓ App ready. Try Next trail.':'› Finishing the build…'
   followChat()
   phone.classList.toggle('done',p===1)
 }
@@ -180,6 +200,10 @@ function tick(now){
     draw()
   }
   if(presenting && elapsed>=story[cursor][0])story[cursor++][1]()
+  if(activeMessage){
+    if(activeMessage(elapsed))activeMessage=null
+    followChat()
+  }
 }
 model.addEventListener('pointerdown',e=>{
   if(!e.isPrimary || e.button!==0 || e.target.id==='scrub')return
@@ -295,6 +319,7 @@ function takeOver(){
   app.scrollTo({top:app.scrollTop,behavior:'instant'})
 }
 $('#scrub').addEventListener('pointerdown',takeOver)
+let activeMessage
 function message(user,text){
   if(typeof text==='function')text=text()
   const row=document.createElement('div')
@@ -303,14 +328,9 @@ function message(user,text){
   row.append(role,document.createTextNode(''))
   conversation.append(row)
   row.className=user?'user visible':'claude visible'
-  const start=performance.now()
-  function type(now){
-    const n=Math.floor((now-start)/20)
-    row.lastChild.textContent=text.slice(0,n)
-    followChat()
-    if(n<text.length)requestAnimationFrame(type)
-  }
-  requestAnimationFrame(type)
+  const start=elapsed
+  const type=writer(row.lastChild,text,user)
+  activeMessage=now=>type(now-start)
 }
 function tap(selector){
   const target=$(selector)
@@ -354,17 +374,17 @@ const story=[
  [16,()=>openTrail(shortest(trails.map((_,i)=>i)))],
  [18,ask('How much climbing is there?')],
  [20,say(()=>trails[index][0]+' gains '+$('#rise').textContent+'. Drag along the profile to see the elevation.')],
- [21,scrub],
- [24,ask('Save this one too. Can I see both in miles?')],
- [25,press('#save')],
- [26.5,down],
- [28,say('Switch to miles, then open Saved.')],
+ [22.5,scrub],
+ [25.3,ask('Save it too. Show both in miles.')],
+ [27,press('#save')],
+ [27.8,down],
+ [28.3,say('Switch to miles, then open Saved.')],
  [30,press('#units')],
  [32,press('#bookmarks')],
  [35,say(()=>Array.from(saved,i=>trails[i][0]+' is '+distance(trailKm(i))).join('. ')+'.')],
  [38,press('#bookmarks')],
  [40,ask('Which trail has the biggest climb?')],
- [42,()=>openTrail(trails.map((_,i)=>i).reduce((a,b)=>climb(a)>climb(b)?a:b))],
+ [42.25,()=>openTrail(trails.map((_,i)=>i).reduce((a,b)=>climb(a)>climb(b)?a:b))],
  [43,say(()=>trails[index][0]+'. You’ll climb '+$('#rise').textContent+' over '+$('#distance').textContent+'.')],
  [47,scrub],
  [50,ask('What’s halfway along the trail?')],
@@ -372,12 +392,12 @@ const story=[
  [52.5,press('.more li:nth-child(2) button')],
  [53,say(()=>stops[index][1]+' is halfway, '+distance(trailKm(index)/2)+' from the start.')],
  [56,ask('Switch back to kilometers.')],
- [57,down],
+ [57.5,down],
  [58,press('#units')],
  [60,say(()=>stops[index][1]+' is '+distance(trailKm(index)/2)+' in. The full route is '+$('#distance').textContent+'.')],
- [63,ask('I’ll take the shorter one. Find it in Saved.')],
+ [63,ask('Find the shorter hike in Saved.')],
  [65,press('#bookmarks')],
- [67,say(()=>trails[shortest([...saved])][0]+' is the shorter of your two saved hikes.')],
+ [66.5,say(()=>trails[shortest([...saved])][0]+' is the shorter of your two saved hikes.')],
  [69,()=>openTrail(shortest([...saved]))],
  [71,scrub],
  [75,ask('Where does it end?')],
