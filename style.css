@@ -19,7 +19,7 @@ a:hover{color:#86f5c2;text-decoration:underline}a svg{width:22px;height:22px}
 
 .stage{position:relative;display:grid;place-items:center;height:660px;perspective:1200px}.stage:before,.grid,.ring{content:"";position:absolute;pointer-events:none}.stage:before{inset:-10%;background:radial-gradient(#9be7db70 1px,transparent 1.4px) center/34px 34px;mask-image:radial-gradient(ellipse,black,transparent 75%)}
 .ring{width:95%;aspect-ratio:1;border:1px solid #8eecd22b;border-radius:50%}.outer{width:116%;border-style:dashed}.grid{width:160%;height:380px;bottom:-80px;background:linear-gradient(#8ce8be32 1px,transparent 1px),linear-gradient(90deg,#8ce8be32 1px,transparent 1px);background-size:45px 45px;transform:rotateX(68deg);mask-image:radial-gradient(ellipse,black,transparent 68%)}
-.model,#phone,.edge,.glass{transform-style:preserve-3d}.model{margin-bottom:52px;width:288px;height:580px}#phone,.edge,.glass,.layer,.screen,#build,#app{position:absolute;inset:0;border-radius:42px}
+.model,#phone,.edge{transform-style:preserve-3d}.model{margin-bottom:52px;width:288px;height:580px}#phone,.edge,.glass,.layer,.screen,#build,#app{position:absolute;inset:0;border-radius:42px}
 .layer,.glass,.side{background:linear-gradient(125deg,#495960,#ecfcff 21%,#637276 35%,#26323a 62%,#d1e5eb 85%,#576676)}.layer:first-child{box-shadow:12px 30px 45px #0009}.side{position:absolute;right:-3px;top:125px;width:5px;height:76px;border-radius:4px;box-shadow:0 95px 0 #829497;transform:translateZ(-8px)}
 .glass{padding:3px}.screen{inset:3px;border:6px solid #070a0c;background:#101921;border-radius:39px;overflow:hidden}.screen:after{content:"";position:absolute;top:7px;left:calc(50% - 6px);width:12px;height:12px;background:radial-gradient(#25364e,#030508 55%);border-radius:50%;z-index:5}
 .mobile-top,.chin{position:absolute;z-index:3;left:21px;right:21px;top:7px;justify-content:space-between;font:bold 11px Arial}.chin{top:auto;bottom:7px;background:currentColor;height:4px;left:32%;right:32%;border-radius:5px}
@@ -80,13 +80,16 @@ a{margin:14px auto 0 0;padding-left:0}.stage{height:620px}.model{margin:0}.stage
 
 .model{pointer-events:none}#phone{pointer-events:auto}
 .model{cursor:grab;touch-action:pan-y;user-select:none}.model.drag{cursor:grabbing}.model img{pointer-events:none}
-#build{display:grid;place-content:center;justify-items:center;gap:14px;padding:0;background:radial-gradient(circle,#173b35,#091518 65%)}
+#build{z-index:2;display:grid;place-content:center;justify-items:center;gap:14px;padding:0;background:radial-gradient(circle,#173b35,#091518 65%)}
 #build strong{font-size:23px;letter-spacing:-1px}#build div{width:158px;height:4px;background:#ffffff25;border-radius:4px;overflow:hidden}#build i{display:block;background:var(--mint);height:100%;transform-origin:left}#build small{color:#bcddd4;font:12px Plex}
-.mobile-top{pointer-events:none}.done .mobile-top{background:#f7faf4;inset:0 0 auto;padding:7px 21px;height:27px}.done .chin{box-shadow:0 6px 0 12px #f7faf4}
+.mobile-top,.chin{pointer-events:none;color:white}
+.revealed .mobile-top,.done .chin{color:#142f29}
+.done #build{display:none}
+.done .mobile-top{background:#f7faf4;inset:0 0 auto;padding:7px 21px;height:27px}.done .chin{box-shadow:0 6px 0 12px #f7faf4}
 html{overflow-x:hidden}body{width:100%;overflow-x:clip}main,.stage{min-width:0}
 
 /* A compact, working planner inside the rotating handset. */
-#app{padding:27px 0 0;background:#f7faf4;color:#142f29;clip-path:inset(0 0 100%);display:flex;flex-direction:column;font-size:13px}
+#app{padding:27px 0 0;background:#f7faf4;color:#142f29;display:flex;flex-direction:column;font-size:13px}
 #sheet{overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;padding:7px 16px 10px;flex:1;position:relative}
 #app button{color:inherit;background:transparent;font:inherit;font-weight:700}
 #app button:focus-visible,#sheet:focus-visible{outline:2px solid #02704f;outline-offset:-2px}
@@ -141,4 +144,24 @@ html{overflow-x:hidden}body{width:100%;overflow-x:clip}main,.stage{min-width:0}
  #app nav svg{transition:background .22s}
 }
 @keyframes rise{from{transform:scaleY(.04)}to{transform:scaleY(1)}}
-@keyframes enter{from{opacity:.15;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes enter{from{transform:translateY(6px)}to{transform:none}}
+
+/* Keep the phone's animation and chat scroll out of the page's paint area. */
+@media(max-width:900px),(pointer:coarse){
+ body:before,.stage:before{display:none}
+ body{background:radial-gradient(#91efcc26 1px,transparent 1.25px) center top/26px 26px,radial-gradient(ellipse 290px 240px at 50% 140px,#163833,transparent),#080e12}
+ .stage{perspective:none;contain:layout paint;isolation:isolate}
+ .grid{transform:scaleY(.35);mask-image:none;opacity:.32}
+ .intro{isolation:isolate}
+ .conversation{contain:layout paint;scrollbar-width:none;background:#0d171c}
+ .conversation.scrolled{mask-image:none}
+ .model,#phone,.edge,.back{transform-style:flat}
+ #phone{transform:rotate(4deg);pointer-events:none}
+ .glass,.back,.edge{pointer-events:auto;will-change:transform;backface-visibility:visible}
+ .back,.rear .glass,.side{display:none}
+ .rear .back{display:block;z-index:1}
+ .back .island,.back i,.back b{transform:none}
+ .edge{background:linear-gradient(90deg,#415059,#abbbc6 6%,#6a7683 50%,#c2d4d8 94%,#566671);box-shadow:8px 18px 26px #0006}
+ .glass{background:#84969e}
+ #sheet>div:not(.top):not([hidden]){animation:none}
+}

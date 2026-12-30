@@ -17,11 +17,24 @@ document.querySelector('#copy').onclick = async () => {
 
 const $ = selector => document.querySelector(selector)
 const phone = $('#phone'), app = $('#app')
-for (let i=18;i>0;i--) {
-  const layer = document.createElement('div')
-  layer.className = 'layer'
-  layer.style.transform = 'translateZ(-'+i+'px)'
-  $('.edge').append(layer)
+const compact=matchMedia('(max-width: 900px), (pointer: coarse)')
+const glass=$('.glass'), back=$('.back'), edge=$('.edge')
+const build=$('#build'), statusText=$('#build small'), buildBar=$('#build i')
+
+function configurePhone(){
+  edge.replaceChildren()
+  phone.style.transform=''
+  for(const face of [glass,back,edge])face.style.transform=''
+  phone.classList.remove('rear')
+  if(!compact.matches){
+    for(let i=18;i>0;i--){
+      const layer=document.createElement('div')
+      layer.className='layer'
+      layer.style.transform='translateZ(-'+i+'px)'
+      edge.append(layer)
+    }
+  }
+  paintPhone()
 }
 const intro = [...document.querySelectorAll('.conversation div')]
 // Precompute uneven keystrokes so dropped frames don't change the timing.
@@ -35,11 +48,14 @@ function writer(node,text,user,seconds){
     return time
   })
   const duration=seconds ?? time*(user ? .043 : .029)
-  let count=0
+  let count=0, initialized=false
   return age=>{
     const previous=count
     while(count<stops.length && age>=duration*stops[count]/time) count++
-    if(count!==previous || !count)node.textContent=chunks.slice(0,count).join('')
+    if(!initialized || count!==previous){
+      node.textContent=chunks.slice(0,count).join('')
+      initialized=true
+    }
     node.parentElement.classList.toggle('typing',age>=0 && count<stops.length)
     return count===stops.length
   }
@@ -53,24 +69,24 @@ function draw(){
   if(!getSelection().containsNode(promptText,true))typePrompt(seconds-.13)
   typeQuestion(seconds-2.27)
   typeIdea(seconds-3.46)
-  const p = progress, reveal = Math.min(1,Math.max(0,(p-.59)/.4))
-  $('#build i').style.transform='scaleX('+Math.min(1,p/.77)+')'
-  $('#build small').textContent=p<.18?'Preparing build…':p<.48?'Building app…':p<.7?'Installing…':'Ready'
-  app.style.clipPath = 'inset(0 0 '+(100-reveal*100)+'%)'
-  app.inert = p<1
-  $('#beam').style.top = reveal*100+'%'
-  $('#beam').hidden = !reveal || reveal===1
-  $('.mobile-top').style.color = reveal>.04 ? '#142f29' : 'white'
-  $('.chin').style.color = reveal>.98 ? '#142f29' : 'white'
+  const p=progress
+  const label=p<.18?'Preparing build…':p<.48?'Building app…':p<.7?'Installing…':'Ready'
+  if(statusText.textContent!==label)statusText.textContent=label
+  if(p<.78)buildBar.style.transform='scaleX('+Math.min(1,p/.76)+')'
+  // Slide one opaque cover away. The app always paints as a single solid screen.
+  const reveal=Math.min(1,Math.max(0,(p-.79)/.2))
+  if(reveal || !p)build.style.transform='translateY('+100*reveal+'%)'
+  if(p===1)app.inert=false
+  phone.classList.toggle('revealed',reveal>.05)
 
   intro.forEach((el,i)=>el.classList.toggle('visible',seconds>=[2.27,3.46,5.55][i]))
   typeReady(seconds-5.55)
-  followChat()
   phone.classList.toggle('done',p===1)
 }
 let progress=0, elapsed=0, cursor=0, frame
 window.addEventListener('load',async()=>{
   await document.fonts.ready
+  configurePhone()
   if(!reducedMotion.matches)draw()
   document.documentElement.classList.remove('loading')
   renderPlan()
@@ -238,8 +254,22 @@ const model=$('.model')
 let angle=-16, direction=1, lastTime=0, drag=null, manual=false, ignoreClick=false
 let turnSpeed=0
 function paintPhone(){
-  phone.style.transform='rotateX(3deg) rotateY('+angle+'deg) rotateZ(4deg)'
+  if(!compact.matches){
+    phone.style.transform='rotateX(3deg) rotateY('+angle+'deg) rotateZ(4deg)'
+    return
+  }
+  // Project a 292px wide, 18px thick handset onto two flat surfaces. No
+  // interleaved depth planes or mirrored text on mobile GPUs.
+  const yaw=angle*Math.PI/180
+  const c=Math.cos(yaw), s=Math.sin(yaw)
+  const rear=c<0
+  phone.classList.toggle('rear',rear)
+  const face=rear?back:glass
+  const depth=9*s*(rear?-1:1)
+  face.style.transform='translateX('+depth+'px) scaleX('+Math.abs(c)+')'
+  edge.style.transform='scaleX('+(Math.abs(c)+18*Math.abs(s)/292)+')'
 }
+compact.addEventListener('change',configurePhone)
 function startClock(){
   cancelAnimationFrame(frame)
   lastTime=performance.now()
@@ -281,11 +311,10 @@ function tick(now){
     progress=Math.min(1,elapsed/6)
     draw()
   }
-  if(progress===1 && elapsed<6.45){typeReady(elapsed-5.55);followChat()}
+  if(progress===1 && elapsed<6.45)typeReady(elapsed-5.55)
   if(presenting && elapsed>=story[cursor][0])story[cursor++][1]()
   if(activeMessage){
     if(activeMessage(elapsed))activeMessage=null
-    followChat()
   }
 }
 model.addEventListener('pointerdown',e=>{
@@ -341,7 +370,10 @@ conversation.addEventListener('scroll',()=>{
   conversation.classList.toggle('scrolled',conversation.scrollTop>0)
   follow=conversation.scrollHeight-conversation.clientHeight-conversation.scrollTop<12
 })
-window.addEventListener('resize',followChat)
+// Follow only when a line wraps or a message appears, not on every frame.
+const chatSize=new ResizeObserver(followChat)
+chatSize.observe(conversation)
+for(const row of conversation.children)chatSize.observe(row)
 let resumeAfter=0
 function takeOver(){
   resumeAfter=performance.now()+6000
@@ -357,6 +389,7 @@ function message(user,text){
   role.textContent=user?'You':'✳ Claude'
   row.append(role,document.createTextNode(''))
   conversation.append(row)
+  chatSize.observe(row)
   row.className=user?'user visible':'claude visible'
   const start=elapsed
   if(activeMessage)activeMessage(Infinity)
