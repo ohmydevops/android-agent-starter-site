@@ -25,7 +25,7 @@
 <meta name="twitter:image" content="https://ohmydevops.github.io/android-agent-starter-site/social.png">
 <meta name="twitter:image:alt" content="Android Agent Starter — Kotlin and Jetpack Compose template for coding agents">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","url":"https://ohmydevops.github.io/android-agent-starter-site/","name":"Android Agent Starter — Kotlin & Jetpack Compose Template","description":"Start a native Android app with your coding agent. Copy the prompt for a Kotlin and Jetpack Compose template with emulator tests and signed builds.","inLanguage":"en-US","image":"https://ohmydevops.github.io/android-agent-starter-site/social.png","mainEntity":{"@type":"SoftwareSourceCode","name":"Android Agent Starter","codeRepository":"https://github.com/ohmydevops/android-agent-starter","programmingLanguage":"Kotlin","runtimePlatform":"Android","author":{"@type":"Person","name":"ohmydevops","url":"https://github.com/ohmydevops"}}}</script>
-<meta name="theme-color" content="#080e12"><link rel="icon" href="icon.svg"><link rel="stylesheet" href="style.css?v=8">
+<meta name="theme-color" content="#080e12"><link rel="icon" href="icon.svg"><link rel="stylesheet" href="style.css?v=9">
 </head><body>
 
 <noscript><style>.loading .skeleton{display:none}.loading main{visibility:visible}</style></noscript>
@@ -35,9 +35,14 @@
 <h1>Android <br><span>Agent Starter</span></h1>
 <p>Paste this prompt into your coding agent to start a Kotlin and Jetpack Compose app.</p>
 <section>
-<header><strong><span>&gt;_</span> Agent chat</strong><button id="copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16H3V3H16V5"/></svg><b aria-live="polite">Copy for agent</b></button></header>
-<div class="thread"><small>YOU</small><pre id="prompt">Hey agent, clone https://github.com/ohmydevops/android-agent-starter and ask me what I want to build.
-Then use this starter to turn my idea into an Android app.</pre><div class="conversation" aria-label="Example conversation"><div><small>✳ CLAUDE · DEMO</small>What would you like to build?</div><div><small>YOU</small>A hiking app with scenic trails and elevation profiles.</div><div><small>✳ CLAUDE · DEMO</small><span id="reply">Building your app…</span></div></div></div>
+<header><strong><span>&gt;_</span> Agent demo</strong><button id="copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16H3V3H16V5"/></svg><b aria-live="polite">Copy for agent</b></button></header>
+<div class="conversation" aria-label="Example conversation with Claude" tabindex="0">
+  <article class="user"><small>You</small><pre id="prompt">Hey agent, clone https://github.com/ohmydevops/android-agent-starter and ask me what I want to build.
+Then use this starter to turn my idea into an Android app.</pre></article>
+  <div class="claude"><small>✳ Claude</small>What would you like to build?</div>
+  <div class="user"><small>You</small>A hiking app with scenic trails and elevation profiles.</div>
+  <div class="claude"><small>✳ Claude</small><span id="reply">Building your app…</span></div>
+</div>
 </section>
 <a class="git" href="https://github.com/ohmydevops/android-agent-starter"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .7A11.5 11.5 0 0 0 8.4 23c.6.1.8-.2.8-.5v-2c-3.2.7-3.9-1.3-3.9-1.3-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.1.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.3 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0C17.2 5.2 18.2 5.5 18.2 5.5c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v2.9c0 .3.2.6.8.5A11.5 11.5 0 0 0 12 .7Z"/></svg>View source on GitHub ↗</a>
 </div><div class="stage"><div class="grid"></div><div class="ring"></div><div class="ring outer"></div>
@@ -51,7 +56,7 @@ Then use this starter to turn my idea into an Android app.</pre><div class="conv
 <div class="reveal route"><strong>Trail profile</strong><output id="sample"></output><svg viewBox="0 0 250 60"><path fill="#d4eadb" d="M0 56L20 42L30 45L53 24L61 29L80 15L86 22L103 10L119 25L130 19L151 33L174 24L196 39L210 31L250 54V60H0Z"/><path fill="none" stroke="#1b805e" stroke-width="2.5" d="M0 56L20 42L30 45L53 24L61 29L80 15L86 22L103 10L119 25L130 19L151 33L174 24L196 39L210 31L250 54"/></svg><input id="scrub" aria-label="Distance along trail" type="range" min="0" max="100" value="0"></div>
 <button class="reveal" id="next">Next trail <span>→</span></button>
 <div class="more"><div class="actions"><button id="bookmarks">Saved (0)</button><button id="units">Use miles</button></div><strong>Along the route</strong><ol></ol><strong id="listTitle">Explore more</strong><div id="routes"></div></div>
-</div><div id="tap"></div><div id="beam"></div><div class="chin"></div></div></div></div></div>
+</div><div id="feedback" role="status"></div><div id="tap"></div><div id="beam"></div><div class="chin"></div></div></div></div></div>
 </div></main>
-<script src="main.js?v=7"></script>
+<script src="main.js?v=8"></script>
 </body></html>
