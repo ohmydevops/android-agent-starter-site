@@ -47,6 +47,7 @@ function writer(node,text,user,seconds){
 const typePrompt=writer(promptText,fullPrompt,true,1.95)
 const typeQuestion=writer(intro[0].lastChild,intro[0].lastChild.textContent,false,.95)
 const typeIdea=writer(intro[1].lastChild,intro[1].lastChild.textContent,true,1.98)
+const typeReady=writer($('#reply'),'Your planner is ready.',false,.68)
 function draw(){
   const seconds=progress*6
   if(!getSelection().containsNode(promptText,true))typePrompt(seconds-.13)
@@ -63,99 +64,179 @@ function draw(){
   $('.chin').style.color = reveal>.98 ? '#142f29' : 'white'
 
   intro.forEach((el,i)=>el.classList.toggle('visible',seconds>=[2.27,3.46,5.55][i]))
-  $('#reply').textContent=p===1?'✓ App ready. Try Next trail.':'› Finishing the build…'
+  typeReady(seconds-5.55)
   followChat()
   phone.classList.toggle('done',p===1)
 }
 let progress=0, elapsed=0, cursor=0, frame
 window.addEventListener('load',async()=>{
   await document.fonts.ready
+  if(!reducedMotion.matches)draw()
   document.documentElement.classList.remove('loading')
-  renderTrail()
+  renderPlan()
+  renderGear()
+  openTab('overview')
   startClock()
 })
-const trails = [
- ['Alta Via','Dolomites, Italy','8.4 km','640 m','3h 20m',0],
- ['Blue Lake','Colorado, USA','6.1 km','410 m','2h 15m',37],
- ['Cedar Pass','Alberta, Canada','10.2 km','810 m','4h 10m',-32]
+// The scripted tour uses the same controls and session data as a visitor.
+const sheet=$('#sheet')
+const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
+const plan=[
+  {name:'Brisk walk',minutes:30},
+  {name:'Leg strength',minutes:20},
+  {name:'Rest',minutes:0},
+  {name:'Uphill walk',minutes:35},
+  {name:'Core strength',minutes:15},
+  {name:'Local hike',minutes:60},
+  {name:'Rest',minutes:0}
 ]
-let index=0
-const saved = new Set()
-let imperial=false, onlySaved=false
-function renderTrail(){
-  const trail=trails[index]
-  ;['trail','region','distance','rise','time'].forEach((id,i)=>$('#'+id).textContent=i===1?trail[i].toUpperCase():trail[i])
-  $('.land img').style.filter='hue-rotate('+trail[5]+'deg)'
-  drawProfile()
-  updateUnits()
-  $('#save').textContent=saved.has(index)?'♥':'♡'
-  $('#save').setAttribute('aria-pressed',saved.has(index))
+const kit=[
+  ['Clothing','Hiking boots','Gloves','Warm layers','Rain shell','Sun hat'],
+  ['Navigation & safety','Map and compass','Headlamp','Spare batteries','First aid kit','Emergency shelter'],
+  ['Food & water','Water bottles','Trail snacks','Extra food']
+]
+const packed=new Set()
+const gearTotal=kit.flat().length-kit.length
+let selected=0,remaining=false
+const minutes=n=>n<60?n+' min':Math.floor(n/60)+'h'+(n%60?' '+n%60+'m':'')
+const tabs=[...document.querySelectorAll('[data-tab]')]
+function openTab(tab){
+  for(const button of tabs){
+    const active=tab===button.dataset.tab
+    button.setAttribute('aria-pressed',active)
+    $('#'+button.dataset.tab).hidden=!active
+  }
+  sheet.scrollTop=0
 }
-$('#next').onclick=()=>selectTrail((index+1)%trails.length)
+for(const button of tabs)button.onclick=()=>openTab(button.dataset.tab)
+$('#openPlan').onclick=()=>openTab('training')
+
+function renderStats(){
+  const sessions=plan.filter(day=>day.minutes)
+  const done=sessions.filter(day=>day.done)
+  const sum=entries=>entries.reduce((n,day)=>n+day.minutes,0)
+  $('#duration').textContent=minutes(sum(sessions))
+  $('#count').textContent=done.length+' / '+sessions.length
+  $('#packed').textContent=packed.size+' / '+gearTotal
+  $('#trained').max=sum(sessions)
+  $('#trained').value=sum(done)
+  $('#trainingStatus').textContent=minutes(sum(done))+' logged of '+minutes(sum(sessions))
+  $('#gearStatus').textContent=packed.size+' of '+gearTotal+' packed'
+  $('#packProgress').max=gearTotal
+  $('#packProgress').value=packed.size
+  $('#pending').textContent='Still to pack ('+(gearTotal-packed.size)+')'
+}
+function selectDay(i){
+  selected=i
+  $('#sample').textContent=days[i]+' · '+(plan[i].minutes?minutes(plan[i].minutes):'Rest')
+  for(const button of $('#chart').children)button.setAttribute('aria-pressed',Number(button.dataset.day)===i)
+}
+function renderPlan(){
+  plan.forEach((session,i)=>{
+    const info=days[i]+' · '+session.name+(session.minutes?' · '+minutes(session.minutes):'')
+    let bar=$('#chart').children[i]
+    if(!bar){
+      bar=document.createElement('button')
+      bar.dataset.day=i
+      bar.innerHTML='<i></i>'+days[i][0]
+      bar.onclick=()=>selectDay(i)
+      $('#chart').append(bar)
+    }
+    bar.setAttribute('aria-label',info+(session.done?', logged':''))
+    bar.title=info
+    bar.firstChild.style.height=Math.max(4,session.minutes)+'px'
+    bar.classList.toggle('logged',!!session.done)
+    let row=$('#days').children[i]
+    if(!row){
+      row=document.createElement('button')
+      row.innerHTML='<small>'+days[i]+'</small><span></span><i></i>'
+      row.onclick=()=>{
+        const day=plan[i]
+        day.done=!day.done
+        selected=i
+        renderPlan()
+        feedback(day.done?minutes(day.minutes)+' logged':'Session unmarked')
+      }
+      $('#days').append(row)
+    }
+    row.disabled=!session.minutes
+    row.setAttribute('aria-pressed',!!session.done)
+    row.querySelector('span').textContent=session.name+(session.minutes?' · '+session.minutes+'m':'')
+  })
+  $('#move').textContent='Move hike to '+(plan[5].minutes?'Sunday':'Saturday')
+  selectDay(selected)
+  renderStats()
+}
+const move=document.createElement('button')
+move.id='move'
+move.className='primary'
+$('#days').after(move)
+move.onclick=()=>{
+  const saturday=plan[5]
+  plan[5]=plan[6]
+  plan[6]=saturday
+  selected=plan[5].minutes?5:6
+  renderPlan()
+  feedback('Hike moved to '+(selected===5?'Saturday':'Sunday'))
+}
+
+function renderGear(){
+  $('#pending').setAttribute('aria-pressed',remaining)
+  $('#all').setAttribute('aria-pressed',!remaining)
+  $('#items').replaceChildren()
+  kit.forEach(([category,...items])=>{
+    const visible=items.filter(name=>!remaining || !packed.has(name))
+    if(!visible.length)return
+    const heading=document.createElement('strong')
+    heading.textContent=category
+    $('#items').append(heading)
+    visible.forEach(name=>{
+      const button=document.createElement('button')
+      button.dataset.item=name
+      button.textContent=name
+      button.append(document.createElement('i'))
+      button.setAttribute('aria-pressed',packed.has(name))
+      button.onclick=()=>{
+        if(packed.has(name))packed.delete(name)
+        else packed.add(name)
+        button.setAttribute('aria-pressed',packed.has(name))
+        renderStats()
+        if(remaining){
+          const focused=button.matches(':focus-visible')
+          const pos=sheet.scrollTop
+          const next=button.nextElementSibling?.dataset.item
+          renderGear()
+          sheet.scrollTop=pos
+          if(focused){
+            const focus=next?itemButton(next):$('#items button')||$('#all')
+            focus.focus()
+          }
+        }
+      }
+      $('#items').append(button)
+    })
+  })
+  if(!$('#items').childElementCount)$('#items').textContent='All listed items packed.'
+}
+function itemButton(name){return $('[data-item="'+name+'"]')}
+for(const id of ['all','pending'])$('#'+id).onclick=()=>{
+  remaining=id==='pending'
+  renderGear()
+  sheet.scrollTop=0
+}
+function scrollToY(top){
+  sheet.scrollTo({top,behavior:reducedMotion.matches?'instant':'smooth'})
+}
 let feedbackTimer
 function feedback(text){
   clearTimeout(feedbackTimer)
   $('#feedback').textContent=text
-  feedbackTimer=setTimeout(()=>$('#feedback').textContent='',1700)
+  feedbackTimer=setTimeout(()=>$('#feedback').textContent='',1350)
 }
-$('#save').onclick=()=>{
-  saved.has(index)?saved.delete(index):saved.add(index)
-  const position=$('#scrub').value
-  renderTrail()
-  setPosition(position)
-  feedback(saved.has(index)?'♥  '+trails[index][0]+' saved':'Removed from Saved')
-}
-
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const model=$('.model')
 let angle=-16, direction=1, lastTime=0, drag=null, manual=false, ignoreClick=false
 let turnSpeed=0
-const points=[
-  [56,42,45,24,29,15,22,10,25,19,33,24,39,31,54],
-  [55,47,38,44,31,34,32,28,32,18,21,30,35,38,48],
-  [53,42,36,22,31,33,23,25,16,6,12,23,27,42,47]
-]
-const stops=[['Pine trailhead','Ridge overlook','Valley hut'],['Creek crossing','Aspen grove','Lake shore'],['Cedar grove','Rock ledge','High pass']]
-function drawProfile(){
-  const path=points[index].map((y,i)=>(i?'L':'M')+(i*250/14)+' '+y).join(' ')
-  const svg=$('.route svg')
-  svg.innerHTML='<path fill="#d4eadb" d="'+path+'V60H0Z"/><path pathLength="1" fill="none" stroke="#1b805e" stroke-width="2.5" d="'+path+'"/>'
-  $('#scrub').value=0
-  $('.more ol').replaceChildren()
-  stops[index].forEach((name,i)=>{
-    const row=document.createElement('li')
-    const button=document.createElement('button')
-    button.innerHTML=name+'<b></b>'
-    button.onclick=()=>{
-      setPosition(i*50)
-      scrollToY($('.route').offsetTop-94)
-    }
-    row.append(button)
-    $('.more ol').append(row)
-  })
-  $('#bookmarks').textContent=onlySaved?'All trails':'Saved ('+saved.size+')'
-  $('#listTitle').textContent=onlySaved?'Saved trails':'Explore more'
-  $('#routes').replaceChildren()
-  if(onlySaved && !saved.size)$('#routes').innerHTML='<p>Tap the heart to save a trail.</p>'
-  trails.forEach(([name,,,,,hue],i)=>{
-    if(onlySaved?!saved.has(i):i===index)return
-    const button=document.createElement('button')
-    button.innerHTML='<img src="summit.svg" alt="" style="filter:hue-rotate('+hue+'deg)"><span>'+name+'<small></small></span> →'
-    button.dataset.trail=i
-    if(index===i)button.className='active'
-    button.onclick=()=>selectTrail(i)
-    $('#routes').append(button)
-  })
-}
-function scrollToY(top){
-  app.scrollTo({top,behavior:reducedMotion.matches?'instant':'smooth'})
-}
-function selectTrail(i){
-  onlySaved=false
-  index=i
-  renderTrail()
-  scrollToY(0)
-}
 function paintPhone(){
   phone.style.transform='rotateX(3deg) rotateY('+angle+'deg) rotateZ(4deg)'
 }
@@ -165,8 +246,9 @@ function startClock(){
   if(reducedMotion.matches){
     angle=-9
     progress=1
-    elapsed=Math.max(elapsed,6)
+    elapsed=Math.max(elapsed,6.3)
     draw()
+    typeReady(Infinity)
     paintPhone()
     return
   }
@@ -181,7 +263,7 @@ function tick(now){
   // The dialogue, app controls and gentle tilt share one visible-time clock.
   const presenting=!manual && cursor<story.length
   if(presenting){
-    const target=-16*Math.cos(elapsed*Math.PI/21)
+    const target=-16*Math.cos(elapsed*Math.PI/14)
     const delta=(target-angle%360+540)%360-180
     // Ease back from any manual spin without jumping across the 360° boundary.
     angle+=delta*(1-Math.exp(-dt*2))
@@ -189,7 +271,7 @@ function tick(now){
       paintPhone()
       return
     }
-  }else if(!model.matches(':focus-visible,:has(:focus-visible)')){
+  }else if(now>resumeAfter && !model.matches(':focus-visible,:has(:focus-visible)')){
     turnSpeed+=(8-turnSpeed)*(1-Math.exp(-dt*.65))
     angle+=direction*dt*turnSpeed
   }
@@ -199,6 +281,7 @@ function tick(now){
     progress=Math.min(1,elapsed/6)
     draw()
   }
+  if(progress===1 && elapsed<6.45){typeReady(elapsed-5.55);followChat()}
   if(presenting && elapsed>=story[cursor][0])story[cursor++][1]()
   if(activeMessage){
     if(activeMessage(elapsed))activeMessage=null
@@ -206,15 +289,16 @@ function tick(now){
   }
 }
 model.addEventListener('pointerdown',e=>{
-  if(!e.isPrimary || e.button!==0 || e.target.id==='scrub')return
+  if(!e.isPrimary || e.button!==0)return
   ignoreClick=false
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX}
 })
 model.addEventListener('pointermove',e=>{
   if(!drag||drag.id!==e.pointerId)return
   if(!ignoreClick){
-    if(Math.abs(e.clientX-drag.x)<5)return
-    if(Math.abs(e.clientY-drag.y)>Math.abs(e.clientX-drag.x)){drag=null;return}
+    const x=Math.abs(e.clientX-drag.x), y=Math.abs(e.clientY-drag.y)
+    if(Math.max(x,y)<5)return
+    if(y>x){drag=null;return}
     ignoreClick=true
     model.setPointerCapture(e.pointerId)
     model.classList.add('drag')
@@ -258,67 +342,13 @@ conversation.addEventListener('scroll',()=>{
   follow=conversation.scrollHeight-conversation.clientHeight-conversation.scrollTop<12
 })
 window.addEventListener('resize',followChat)
-function distance(km){
-  return (imperial?km*.621371:km).toFixed(1)+(imperial?' mi':' km')
-}
-function height(m){
-  return Math.round(imperial?m*3.28084:m)+(imperial?' ft':' m')
-}
-function updateUnits(){
-  $('#units').textContent=imperial?'Use km':'Use miles'
-  $('#distance').textContent=distance(parseFloat(trails[index][2]))
-  $('#rise').textContent=height(parseFloat(trails[index][3]))
-  document.querySelectorAll('.more li b').forEach((el,i)=>el.textContent=distance(parseFloat(trails[index][2])*i/2))
-  document.querySelectorAll('#routes button').forEach(button=>{
-    const trail=trails[button.dataset.trail]
-    button.querySelector('small').textContent=distance(parseFloat(trail[2]))+' · ↑ '+height(parseFloat(trail[3]))
-  })
-  sample()
-}
-function setPosition(percent){
-  $('#scrub').value=percent
-  sample()
-}
-function sample(){
-  const f=$('#scrub').value/100
-  // The slider measures distance along the x-axis, not the length of the SVG line.
-  const profile=points[index]
-  const x=f*(profile.length-1)
-  const left=Math.min(Math.floor(x),profile.length-2)
-  const y=profile[left]+(profile[left+1]-profile[left])*(x-left)
-  let marker=$('.route circle')
-  if(!marker){
-    marker=document.createElementNS('http://www.w3.org/2000/svg','circle')
-    marker.setAttribute('r',4)
-    marker.setAttribute('fill','#124837')
-    $('.route svg').append(marker)
-  }
-  marker.setAttribute('cx',f*250)
-  marker.setAttribute('cy',y)
-  const totalClimb=profile.reduce((sum,v,i)=>sum+(i?Math.max(0,profile[i-1]-v):0),0)
-  const elevation=[1450,2360,960][index]+(profile[0]-y)*parseFloat(trails[index][3])/totalClimb
-  $('#sample').textContent=distance(f*parseFloat(trails[index][2]))+' · '+height(elevation)
-  const stop=stops[index][f*2]
-  $('#scrub').setAttribute('aria-valuetext',(stop?stop+', ':'')+$('#sample').textContent)
-  document.querySelectorAll('.more li').forEach((row,i)=>row.classList.toggle('selected',i===f*2))
-}
-$('#scrub').oninput=sample
-$('#units').onclick=()=>{
-  imperial=!imperial
-  updateUnits()
-  feedback(imperial?'Miles and feet':'Kilometers and meters')
-}
-$('#bookmarks').onclick=()=>{
-  onlySaved=!onlySaved
-  renderTrail()
-  scrollToY(app.scrollHeight)
-}
+let resumeAfter=0
 function takeOver(){
+  resumeAfter=performance.now()+6000
   if(manual)return
   manual=true
-  app.scrollTo({top:app.scrollTop,behavior:'instant'})
+  sheet.scrollTo({top:sheet.scrollTop,behavior:'instant'})
 }
-$('#scrub').addEventListener('pointerdown',takeOver)
 let activeMessage
 function message(user,text){
   if(typeof text==='function')text=text()
@@ -329,80 +359,48 @@ function message(user,text){
   conversation.append(row)
   row.className=user?'user visible':'claude visible'
   const start=elapsed
+  if(activeMessage)activeMessage(Infinity)
   const type=writer(row.lastChild,text,user)
   activeMessage=now=>type(now-start)
 }
-function tap(selector){
-  const target=$(selector)
+function tap(target){
   if(!target)return
   const ripple=$('#tap')
-  let x=0,y=-app.scrollTop
+  let x=0,y=0
   for(let el=target;el && el!==$('.screen');el=el.offsetParent){
     x+=el.offsetLeft
-    y+=el.offsetTop
+    y+=el.offsetTop-el.scrollTop
   }
   ripple.style.left=x+target.offsetWidth/2-14+'px'
   ripple.style.top=y+target.offsetHeight/2-14+'px'
   ripple.animate([{opacity:1,transform:'scale(.6)'},{opacity:0,transform:'scale(1.7)'}],{duration:570})
   target.click()
 }
-function scrub(){
-  const start=performance.now()
-  function step(now){
-    if(manual)return
-    const f=Math.min(1,(now-start)/2600)
-    setPosition(f*100)
-    if(f<1)requestAnimationFrame(step)
-  }
-  requestAnimationFrame(step)
-}
 const ask=text=>()=>message(true,text)
 const say=text=>()=>message(false,text)
-const press=selector=>()=>tap(selector)
-const down=()=>scrollToY(app.scrollHeight)
-const trailKm=i=>parseFloat(trails[i][2])
-const climb=i=>parseFloat(trails[i][3])
-const shortest=ids=>ids.reduce((a,b)=>trailKm(a)<trailKm(b)?a:b)
-const openTrail=i=>tap('[data-trail="'+i+'"]')
+const press=selector=>()=>tap($(selector))
+const pack=name=>()=>tap(itemButton(name))
 const story=[
- [7,ask('Can I save Alta Via for later?')],
- [9,say('Tap the heart to save it.')],
- [10,press('#save')],
- [12,ask('Show me a shorter hike.')],
- [13.5,down],
- [14,say('Let’s open the shortest trail on the list.')],
- [16,()=>openTrail(shortest(trails.map((_,i)=>i)))],
- [18,ask('How much climbing is there?')],
- [20,say(()=>trails[index][0]+' gains '+$('#rise').textContent+'. Drag along the profile to see the elevation.')],
- [22.5,scrub],
- [25.3,ask('Save it too. Show both in miles.')],
- [27,press('#save')],
- [27.8,down],
- [28.3,say('Switch to miles, then open Saved.')],
- [30,press('#units')],
- [32,press('#bookmarks')],
- [35,say(()=>Array.from(saved,i=>trails[i][0]+' is '+distance(trailKm(i))).join('. ')+'.')],
- [38,press('#bookmarks')],
- [40,ask('Which trail has the biggest climb?')],
- [42.25,()=>openTrail(trails.map((_,i)=>i).reduce((a,b)=>climb(a)>climb(b)?a:b))],
- [43,say(()=>trails[index][0]+'. You’ll climb '+$('#rise').textContent+' over '+$('#distance').textContent+'.')],
- [47,scrub],
- [50,ask('What’s halfway along the trail?')],
- [51.5,down],
- [52.5,press('.more li:nth-child(2) button')],
- [53,say(()=>stops[index][1]+' is halfway, '+distance(trailKm(index)/2)+' from the start.')],
- [56,ask('Switch back to kilometers.')],
- [57.5,down],
- [58,press('#units')],
- [60,say(()=>stops[index][1]+' is '+distance(trailKm(index)/2)+' in. The full route is '+$('#distance').textContent+'.')],
- [63,ask('Find the shorter hike in Saved.')],
- [65,press('#bookmarks')],
- [66.5,say(()=>trails[shortest([...saved])][0]+' is the shorter of your two saved hikes.')],
- [69,()=>openTrail(shortest([...saved]))],
- [71,scrub],
- [75,ask('Where does it end?')],
- [76.5,down],
- [77.5,press('.more li:last-child button')],
- [78,say(()=>stops[index][2]+' is the last stop, '+$('#distance').textContent+' from the start.')],
- [81,()=>scrollToY(0)]
+  [6.3,ask('Can you plan my workouts for the week?')],
+  [8.6,press('#openPlan')],
+  [8.7,say('Here’s a sample week. Two walks, two strength sessions and a Saturday hike.')],
+  [11.6,ask('I did Monday’s walk. Can we hike Sunday instead?')],
+  [14.2,press('#days button')],
+  [14.4,say('Logged your 30 minutes. I’ll move the hike to Sunday.')],
+  [15.8,press('#move')],
+  [17.2,press('[data-tab="overview"]')],
+  [17.7,ask('What gear should I pack?')],
+  [19.25,press('[data-tab="gear"]')],
+  [19.4,say('Here’s a starter list. Check it with your local guide.')],
+  [20.1,()=>scrollToY(sheet.scrollHeight)],
+  [21.6,()=>scrollToY(0)],
+  [21.8,ask('My boots, gloves and headlamp are packed.')],
+  [24.1,pack('Hiking boots')],
+  [24.8,pack('Gloves')],
+  [25.1,()=>scrollToY(245)],
+  [25.95,pack('Headlamp')],
+  [26.3,say(()=>packed.size+' packed. Here are the '+(gearTotal-packed.size)+' items left to check.')],
+  [26.9,()=>scrollToY(0)],
+  [27.65,press('#pending')],
+  [29.9,press('[data-tab="overview"]')]
 ]
