@@ -43,7 +43,26 @@ a{margin:14px auto 0 0;padding-left:0}.stage{height:620px}.model{margin:0}.stage
 .conversation.scrolled{mask-image:linear-gradient(transparent,#000 22px)}
 .conversation div.typing:after,article.typing pre:after{content:'';display:inline-block;width:2px;height:1em;background:currentColor;margin-left:2px;vertical-align:middle}
 @media(max-width:900px){.conversation{padding:12px;height:340px;font-size:13px}.conversation>*{padding:8px 11px}.conversation article.user{max-width:94%}#prompt{font-size:12px}}
-@media(max-width:760px){.conversation{height:clamp(268px,36svh,335px)}}
+@media(max-width:760px){
+ section{border-color:#25363c;border-radius:12px;box-shadow:0 10px 28px #0002}
+ header{padding:4px 11px 4px 14px;background:#101c21;border-color:#223037;font-size:12px;color:#d4e2e4}
+ header strong{gap:7px;font-weight:600}
+ header strong span{font-size:15px}
+ /* The transparent border keeps a 44px touch target around the compact button. */
+ #copy{min-width:120px;height:44px;padding:0 11px;border:5px solid transparent;border-radius:13px;
+   background-color:#98e9c2;background-clip:padding-box;gap:6px;font-size:12px;font-weight:700}
+ #copy:active{background-color:#b9f4d8}
+ #copy b{font-weight:inherit}
+ #copy svg{width:15px;height:15px}
+ .conversation{height:clamp(244px,33svh,310px);padding:11px 12px;color:#e1ebeb;font-weight:500;line-height:1.45}
+ .conversation>*{padding:6px 10px 7px}
+ .conversation>*+*{margin-top:8px}
+ .conversation .user{background:#142f29;border-radius:10px 3px 10px 10px}
+ .conversation .claude{background:#18242a;border-radius:3px 10px 10px 10px}
+ .conversation small{font-size:11px;margin-bottom:2px;color:#8cdfba}
+ .conversation .claude small{color:#efae91}
+ #prompt{line-height:1.5}
+}
 
 .glass,.back{backface-visibility:hidden}
 .model{width:292px;height:601px}
