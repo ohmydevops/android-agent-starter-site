@@ -7,6 +7,8 @@ document.querySelector('#copy').onclick = async () => {
     await navigator.clipboard.writeText(fullPrompt)
     label.textContent = 'Copied!'
   } catch {
+    promptText.parentElement.classList.remove('typing')
+    draft.textContent=''
     promptText.textContent=fullPrompt
     getSelection().selectAllChildren(promptText)
     label.textContent = 'Use Copy'
@@ -17,24 +19,14 @@ document.querySelector('#copy').onclick = async () => {
 
 const $ = selector => document.querySelector(selector)
 const phone = $('#phone'), app = $('#app')
-const compact=matchMedia('(max-width: 900px), (pointer: coarse)')
 const glass=$('.glass'), back=$('.back'), edge=$('.edge')
 const build=$('#build'), statusText=$('#build small'), buildBar=$('#build i')
 
-function configurePhone(){
-  edge.replaceChildren()
-  phone.style.transform=''
-  for(const face of [glass,back,edge])face.style.transform=''
-  phone.classList.remove('rear')
-  if(!compact.matches){
-    for(let i=18;i>0;i--){
-      const layer=document.createElement('div')
-      layer.className='layer'
-      layer.style.transform='translateZ(-'+i+'px)'
-      edge.append(layer)
-    }
-  }
-  paintPhone()
+const draft=$('#draft')
+const desktop=matchMedia('(min-width:901px)')
+function showDraft(text,typing){
+  draft.textContent=typing?text:''
+  if(typing && desktop.matches)draft.scrollTop=draft.scrollHeight
 }
 const intro = [...document.querySelectorAll('.conversation div')]
 // Precompute uneven keystrokes so dropped frames don't change the timing.
@@ -54,6 +46,7 @@ function writer(node,text,user,seconds){
     while(count<stops.length && age>=duration*stops[count]/time) count++
     if(!initialized || count!==previous){
       node.textContent=chunks.slice(0,count).join('')
+      if(user && age>=0)showDraft(node.textContent,count<stops.length)
       initialized=true
     }
     node.parentElement.classList.toggle('typing',age>=0 && count<stops.length)
@@ -64,10 +57,11 @@ const typePrompt=writer(promptText,fullPrompt,true,4.5)
 const typeQuestion=writer(intro[0].lastChild,intro[0].lastChild.textContent,false,1.55)
 const typeIdea=writer(intro[1].lastChild,intro[1].lastChild.textContent,true,3.25)
 const introDuration=12.5
-const questionAt=6, ideaAt=8.5
+const replyPause=.5
+const questionAt=5+replyPause, ideaAt=8.5
 function draw(){
   const seconds=progress*introDuration
-  if(!getSelection().containsNode(promptText,true))typePrompt(seconds-.25)
+  if(!getSelection().containsNode(promptText,true))typePrompt(seconds-.5)
   typeQuestion(seconds-questionAt)
   typeIdea(seconds-ideaAt)
   const p=progress
@@ -80,13 +74,14 @@ function draw(){
   if(p===1)app.inert=false
   phone.classList.toggle('revealed',reveal>.05)
 
+  if(seconds<.5 && !promptText.textContent)promptText.parentElement.classList.add('typing')
   intro.forEach((el,i)=>el.classList.toggle('visible',seconds>=[questionAt,ideaAt][i]))
   phone.classList.toggle('done',p===1)
 }
 let progress=0, elapsed=0, cursor=0, frame
 window.addEventListener('load',async()=>{
   await document.fonts.ready
-  configurePhone()
+  paintPhone()
   if(!reducedMotion.matches)draw()
   document.documentElement.classList.remove('loading')
   renderPlan()
@@ -254,12 +249,6 @@ const model=$('.model')
 let angle=-16, direction=1, lastTime=0, drag=null, manual=false, ignoreClick=false
 let turnSpeed=0
 function paintPhone(){
-  if(!compact.matches){
-    phone.style.transform='rotateX(3deg) rotateY('+angle+'deg) rotateZ(4deg)'
-    return
-  }
-  // Project a 292px wide, 18px thick handset onto two flat surfaces. No
-  // interleaved depth planes or mirrored text on mobile GPUs.
   const yaw=angle*Math.PI/180
   const c=Math.cos(yaw), s=Math.sin(yaw)
   const rear=c<0
@@ -269,7 +258,7 @@ function paintPhone(){
   face.style.transform='translateX('+depth+'px) scaleX('+Math.abs(c)+')'
   edge.style.transform='scaleX('+(Math.abs(c)+18*Math.abs(s)/292)+')'
 }
-compact.addEventListener('change',configurePhone)
+
 function startClock(){
   cancelAnimationFrame(frame)
   lastTime=performance.now()
@@ -365,7 +354,6 @@ function followChat(){
   if(follow)conversation.scrollTop=conversation.scrollHeight
 }
 conversation.addEventListener('scroll',()=>{
-  conversation.classList.toggle('scrolled',conversation.scrollTop>0)
   follow=conversation.scrollHeight-conversation.clientHeight-conversation.scrollTop<12
 })
 // Follow only when a line wraps or a message appears, not on every frame.
@@ -380,7 +368,7 @@ function takeOver(){
   sheet.scrollTo({top:sheet.scrollTop,behavior:'instant'})
 }
 let activeMessage
-function message(user,text){
+function message(user,text,duration){
   if(typeof text==='function')text=text()
   const row=document.createElement('div')
   const role=document.createElement('small')
@@ -391,7 +379,7 @@ function message(user,text){
   row.className=user?'user visible':'claude visible'
   const start=elapsed
   if(activeMessage)activeMessage(Infinity)
-  const type=writer(row.lastChild,text,user)
+  const type=writer(row.lastChild,text,user,duration)
   activeMessage=now=>type(now-start)
 }
 function tap(target){
@@ -407,26 +395,26 @@ function tap(target){
   ripple.animate([{opacity:1,transform:'scale(.6)'},{opacity:0,transform:'scale(1.7)'}],{duration:570})
   target.click()
 }
-const ask=text=>()=>message(true,text)
+const ask=(text,duration)=>()=>message(true,text,duration)
 const say=text=>()=>message(false,text)
 const press=selector=>()=>tap($(selector))
 const pack=name=>()=>tap(itemButton(name))
 // Leave time to read each reply while the phone demonstrates it.
 const story=[
-  [13,press('#openPlan')],
-  [13.2,say('Two walks, two strength sessions and a Saturday hike.')],
-  [17.4,ask('Monday’s walk is done. Hike on Sunday?')],
+  [11.75+replyPause,say('Two walks, two strength sessions and a Saturday hike.')],
+  [12.6,press('#openPlan')],
+  [17.4,ask('Monday’s walk is done. Hike on Sunday?',3.1)],
   [20.7,press('#days button')],
-  [21,say('I logged your walk and moved the hike to Sunday.')],
+  [20.5+replyPause,say('I logged your walk and moved the hike to Sunday.')],
   [22.6,press('#move')],
   [24,press('[data-tab="overview"]')],
-  [25,ask('I’ve packed boots, gloves and a headlamp. What’s left?')],
-  [26.8,press('[data-tab="gear"]')],
+  [25,ask('I’ve packed boots, gloves and a headlamp. What’s left?',4.2)],
+  [29.2,press('[data-tab="gear"]')],
   [29.5,pack('Hiking boots')],
+  [29.2+replyPause,say('I’ll check those off and show what’s left.')],
   [30.1,pack('Gloves')],
   [30.4,()=>scrollToY(245)],
   [31.1,pack('Headlamp')],
-  [31.4,say(()=> (gearTotal-packed.size)+' items left. Check the list with your guide.')],
   [31.9,()=>scrollToY(0)],
   [32.6,press('#pending')],
   [35,press('[data-tab="overview"]')]
