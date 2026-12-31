@@ -47,7 +47,7 @@ function writer(node,text,user,seconds){
     time+=chunk.length>1?4:/[.!?\n]/.test(chunk)?3.7:/[ ,]/.test(chunk)?1.55:gap
     return time
   })
-  const duration=seconds ?? time*(user ? .043 : .029)
+  const duration=seconds ?? time*(user ? .067 : .048)
   let count=0, initialized=false
   return age=>{
     const previous=count
@@ -60,15 +60,16 @@ function writer(node,text,user,seconds){
     return count===stops.length
   }
 }
-const typePrompt=writer(promptText,fullPrompt,true,1.95)
-const typeQuestion=writer(intro[0].lastChild,intro[0].lastChild.textContent,false,.95)
-const typeIdea=writer(intro[1].lastChild,intro[1].lastChild.textContent,true,1.98)
-const typeReady=writer($('#reply'),'Your planner is ready.',false,.68)
+const typePrompt=writer(promptText,fullPrompt,true,4.5)
+const typeQuestion=writer(intro[0].lastChild,intro[0].lastChild.textContent,false,1.55)
+const typeIdea=writer(intro[1].lastChild,intro[1].lastChild.textContent,true,3.25)
+const introDuration=12.5
+const questionAt=6, ideaAt=8.5
 function draw(){
-  const seconds=progress*6
-  if(!getSelection().containsNode(promptText,true))typePrompt(seconds-.13)
-  typeQuestion(seconds-2.27)
-  typeIdea(seconds-3.46)
+  const seconds=progress*introDuration
+  if(!getSelection().containsNode(promptText,true))typePrompt(seconds-.25)
+  typeQuestion(seconds-questionAt)
+  typeIdea(seconds-ideaAt)
   const p=progress
   const label=p<.18?'Preparing build…':p<.48?'Building app…':p<.7?'Installing…':'Ready'
   if(statusText.textContent!==label)statusText.textContent=label
@@ -79,8 +80,7 @@ function draw(){
   if(p===1)app.inert=false
   phone.classList.toggle('revealed',reveal>.05)
 
-  intro.forEach((el,i)=>el.classList.toggle('visible',seconds>=[2.27,3.46,5.55][i]))
-  typeReady(seconds-5.55)
+  intro.forEach((el,i)=>el.classList.toggle('visible',seconds>=[questionAt,ideaAt][i]))
   phone.classList.toggle('done',p===1)
 }
 let progress=0, elapsed=0, cursor=0, frame
@@ -276,9 +276,8 @@ function startClock(){
   if(reducedMotion.matches){
     angle=-9
     progress=1
-    elapsed=Math.max(elapsed,6.3)
+    elapsed=Math.max(elapsed,introDuration)
     draw()
-    typeReady(Infinity)
     paintPhone()
     return
   }
@@ -308,10 +307,9 @@ function tick(now){
   paintPhone()
   elapsed+=dt
   if(progress<1){
-    progress=Math.min(1,elapsed/6)
+    progress=Math.min(1,elapsed/introDuration)
     draw()
   }
-  if(progress===1 && elapsed<6.45)typeReady(elapsed-5.55)
   if(presenting && elapsed>=story[cursor][0])story[cursor++][1]()
   if(activeMessage){
     if(activeMessage(elapsed))activeMessage=null
@@ -413,27 +411,23 @@ const ask=text=>()=>message(true,text)
 const say=text=>()=>message(false,text)
 const press=selector=>()=>tap($(selector))
 const pack=name=>()=>tap(itemButton(name))
+// Leave time to read each reply while the phone demonstrates it.
 const story=[
-  [6.3,ask('Can you plan my workouts for the week?')],
-  [8.6,press('#openPlan')],
-  [8.7,say('Here’s a sample week. Two walks, two strength sessions and a Saturday hike.')],
-  [11.6,ask('I did Monday’s walk. Can we hike Sunday instead?')],
-  [14.2,press('#days button')],
-  [14.4,say('Logged your 30 minutes. I’ll move the hike to Sunday.')],
-  [15.8,press('#move')],
-  [17.2,press('[data-tab="overview"]')],
-  [17.7,ask('What gear should I pack?')],
-  [19.25,press('[data-tab="gear"]')],
-  [19.4,say('Here’s a starter list. Check it with your local guide.')],
-  [20.1,()=>scrollToY(sheet.scrollHeight)],
-  [21.6,()=>scrollToY(0)],
-  [21.8,ask('My boots, gloves and headlamp are packed.')],
-  [24.1,pack('Hiking boots')],
-  [24.8,pack('Gloves')],
-  [25.1,()=>scrollToY(245)],
-  [25.95,pack('Headlamp')],
-  [26.3,say(()=>packed.size+' packed. Here are the '+(gearTotal-packed.size)+' items left to check.')],
-  [26.9,()=>scrollToY(0)],
-  [27.65,press('#pending')],
-  [29.9,press('[data-tab="overview"]')]
+  [13,press('#openPlan')],
+  [13.2,say('Two walks, two strength sessions and a Saturday hike.')],
+  [17.4,ask('Monday’s walk is done. Hike on Sunday?')],
+  [20.7,press('#days button')],
+  [21,say('I logged your walk and moved the hike to Sunday.')],
+  [22.6,press('#move')],
+  [24,press('[data-tab="overview"]')],
+  [25,ask('I’ve packed boots, gloves and a headlamp. What’s left?')],
+  [26.8,press('[data-tab="gear"]')],
+  [29.5,pack('Hiking boots')],
+  [30.1,pack('Gloves')],
+  [30.4,()=>scrollToY(245)],
+  [31.1,pack('Headlamp')],
+  [31.4,say(()=> (gearTotal-packed.size)+' items left. Check the list with your guide.')],
+  [31.9,()=>scrollToY(0)],
+  [32.6,press('#pending')],
+  [35,press('[data-tab="overview"]')]
 ]
